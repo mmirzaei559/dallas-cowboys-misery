@@ -6,6 +6,8 @@ the twelve most painful games — all computed from real NFL data, not vibes.
 
 Built for the poidh bounty **“Quantify the misery of being a Dallas Cowboys fan.”**
 
+**Live app:** https://mmirzaei559.github.io/dallas-cowboys-misery/
+
 ## What it measures
 
 The Misery Index is a weighted average of seven percentile-ranked factors, computed for
