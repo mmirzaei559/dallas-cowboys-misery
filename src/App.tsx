@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import dataJson from './data/misery.json';
 import type { MiseryData, PainGame, Season, Team } from './types';
 
@@ -136,6 +137,81 @@ const components: Array<{ key: keyof Team['components']; label: string }> = [
 
 const maxLossAsFav = Math.max(...D.seasons.map((s) => s.lossAsFav));
 const dalTeam = D.teams.find((t) => t.team === 'DAL')!;
+const DEFAULT_WEIGHTS = components.map((c) => Math.round(D.meta.weights[c.key] * 100));
+
+function WeightLab() {
+  const [weights, setWeights] = useState<number[]>(DEFAULT_WEIGHTS);
+
+  const ranked = useMemo(() => {
+    const total = weights.reduce((a, b) => a + b, 0) || 1;
+    return D.teams
+      .map((t) => ({
+        team: t.team,
+        score: components.reduce((sum, c, i) => sum + t.components[c.key] * (weights[i] / total), 0),
+      }))
+      .sort((a, b) => b.score - a.score);
+  }, [weights]);
+
+  const dalIndex = ranked.findIndex((t) => t.team === 'DAL');
+  const dal = ranked[dalIndex];
+
+  return (
+    <div className="weight-lab">
+      <div className="wl-head">
+        <div>
+          <span className="wl-kicker">Move the weights</span>
+          <p className="wl-copy">
+            The index is a choice, not a truth. Shift the emphasis and Dallas's rank moves live.
+          </p>
+        </div>
+        <div className="wl-live">
+          <span className="wl-rank">#{dalIndex + 1}</span>
+          <span className="wl-of">Dallas of 32 · {dal.score.toFixed(1)}</span>
+        </div>
+      </div>
+
+      <div className="wl-grid">
+        {components.map((c, i) => (
+          <label className="wl-row" key={c.key}>
+            <span className="wl-label">{c.label}</span>
+            <input
+              className="wl-slider"
+              type="range"
+              min={0}
+              max={50}
+              step={1}
+              value={weights[i]}
+              onChange={(e) =>
+                setWeights((prev) => prev.map((v, j) => (j === i ? Number(e.target.value) : v)))
+              }
+            />
+            <b className="wl-val">{weights[i]}%</b>
+            <em className="wl-pct" title="Dallas percentile, 100 = worst">
+              {C.components[c.key].toFixed(0)}
+            </em>
+          </label>
+        ))}
+      </div>
+
+      <div className="wl-board">
+        {ranked.slice(0, 6).map((t, i) => (
+          <div className={`wl-team ${t.team === 'DAL' ? 'wl-team-dal' : ''}`} key={t.team}>
+            <span className="wl-pos">{i + 1}</span>
+            <b>{t.team}</b>
+            <span className="wl-bar">
+              <span style={{ width: `${t.score}%` }} />
+            </span>
+            <em>{t.score.toFixed(1)}</em>
+          </div>
+        ))}
+      </div>
+
+      <button className="wl-reset" type="button" onClick={() => setWeights(DEFAULT_WEIGHTS)}>
+        Reset to published weights
+      </button>
+    </div>
+  );
+}
 
 export default function App() {
   return (
@@ -307,21 +383,7 @@ export default function App() {
               </a>{' '}
               dataset. Nothing is hand-entered, and the whole build is one script:
             </p>
-            <ul className="weights">
-              {components.map((c) => {
-                const w = D.meta.weights[c.key];
-                return (
-                  <li key={c.key}>
-                    <span>{c.label}</span>
-                    <span className="weight-bar">
-                      <span style={{ width: `${w * 100 * 4}%` }} />
-                    </span>
-                    <b>{Math.round(w * 100)}%</b>
-                    <em>{C.components[c.key].toFixed(0)}</em>
-                  </li>
-                );
-              })}
-            </ul>
+            <WeightLab />
             <p className="muted">
               The number next to each factor is Dallas's percentile (100 = worst in the league). The
               composite is a choice, not a truth: change the weights and the ranking moves. What does
