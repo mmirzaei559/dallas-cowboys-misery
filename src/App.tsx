@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import dataJson from './data/misery.json';
 import type { MiseryData, PainGame, Season, Team } from './types';
 
@@ -15,6 +15,50 @@ const ROUND_LABEL: Record<string, string> = {
 
 function fmt(n: number) {
   return n.toLocaleString('en-US');
+}
+
+const VISIT_COUNTED_KEY = 'dcm-visit-counted-v1';
+const VISIT_API = 'https://abacus.jasoncameron.dev';
+
+async function readVisits(increment: boolean): Promise<number | null> {
+  try {
+    const path = increment ? 'hit' : 'get';
+    const res = await fetch(`${VISIT_API}/${path}/dallas-cowboys-misery/site`, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { value?: unknown };
+    return typeof data.value === 'number' ? data.value : null;
+  } catch {
+    return null;
+  }
+}
+
+function SiteVisits() {
+  const [count, setCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const counted = localStorage.getItem(VISIT_COUNTED_KEY) === '1';
+
+    (async () => {
+      let value = await readVisits(!counted);
+      if (value === null && counted) value = await readVisits(true);
+      if (!cancelled && value !== null) {
+        setCount(value);
+        if (!counted) localStorage.setItem(VISIT_COUNTED_KEY, '1');
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (count === null) return null;
+  return (
+    <span className="footer-visits" title="Total visits to this site">
+      Visits · {fmt(count)}
+    </span>
+  );
 }
 
 function SeasonBars({
@@ -412,6 +456,7 @@ export default function App() {
         <span>
           Dallas rank #{dalTeam.rank} · {dalTeam.misery.toFixed(1)}
         </span>
+        <SiteVisits />
       </footer>
     </div>
   );
